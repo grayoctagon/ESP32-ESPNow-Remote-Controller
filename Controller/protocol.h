@@ -35,11 +35,23 @@ inline bool decode(const uint8_t *data, size_t len, Packet &p) {
   memcpy(&p,data,sizeof(p));
   if (p.magic!=MAGIC || p.version!=VERSION || !p.session || p.reserved || p.reserved2) return false;
   switch(p.type) {
-    case CONTROL: return p.flags==0 && p.x<=4095 && p.y<=4095;
-    case STOP: case HEARTBEAT: return (p.flags & ~NEUTRAL_READY)==0 && p.x<=4095 && p.y<=4095;
-    case ACK: case TELEMETRY:
-      return (p.flags & ~(RX_READY|RX_ACTIVE|RX_ACCEPTED|RSSI_VALID|BATTERY_VALID))==0
-        && (!(p.flags&RX_ACTIVE) || (p.flags&RX_READY));
+    case CONTROL:
+      return p.ackSeq==0 && p.flags==0 && p.x<=4095 && p.y<=4095
+        && p.rssi==0 && p.batteryMv==0;
+    case STOP: case HEARTBEAT:
+      return p.ackSeq==0 && (p.flags & ~NEUTRAL_READY)==0 && p.x<=4095 && p.y<=4095
+        && p.rssi==0 && p.batteryMv==0;
+    case ACK:
+      return p.ackSeq!=0 && p.x==0 && p.y==0 && p.batteryMv==0
+        && (p.flags & ~(RX_READY|RX_ACTIVE|RX_ACCEPTED|RSSI_VALID))==0
+        && (!(p.flags&RX_ACTIVE) || (p.flags&RX_READY))
+        && ((p.flags&RSSI_VALID) || p.rssi==0);
+    case TELEMETRY:
+      return p.ackSeq==0 && p.x==0 && p.y==0
+        && (p.flags & ~(RX_READY|RX_ACTIVE|RX_ACCEPTED|RSSI_VALID|BATTERY_VALID))==0
+        && (!(p.flags&RX_ACTIVE) || (p.flags&RX_READY))
+        && ((p.flags&RSSI_VALID) || p.rssi==0)
+        && ((p.flags&BATTERY_VALID) || p.batteryMv==0);
     default: return false;
   }
 }

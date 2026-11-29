@@ -3,8 +3,8 @@
 
 // Pure receiver-side safety state. No motor output in this test project.
 class ReceiverState {
-  bool haveSession=false;
-  uint32_t session=0,lastSeq=0,lastControl=0,lastReady=0;
+  bool haveSession=false,havePreviousSession=false;
+  uint32_t session=0,previousSession=0,lastSeq=0,lastControl=0,lastReady=0;
 public:
   bool ready=false,active=false;
   uint16_t x=0,y=0;
@@ -18,6 +18,8 @@ public:
     if(!haveSession || session!=p.session) {
       disarm();
       if(p.type==rc::CONTROL) return false;
+      if(havePreviousSession && p.session==previousSession) return false;
+      if(haveSession) { previousSession=session; havePreviousSession=true; }
       haveSession=true; session=p.session; lastSeq=p.seq;
     } else {
       if(!rc::newer(p.seq,lastSeq)) return false;

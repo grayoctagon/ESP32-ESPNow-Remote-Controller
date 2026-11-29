@@ -179,7 +179,9 @@ void drawControl(uint32_t now) {
   if(ls.sent) snprintf(b,sizeof(b),"Loss:%u.%u%%",ls.lost*1000/ls.sent/10,ls.lost*1000/ls.sent%10);
   else snprintf(b,sizeof(b),"Loss: --"); oled::line(0,25,b);
   if(rssiValid && linked(now)) snprintf(b,sizeof(b),"RSSI:%ddBm",int(rssi)); else snprintf(b,sizeof(b),"RSSI: --"); oled::line(0,36,b);
-  snprintf(b,sizeof(b),"%uHz %s",unsigned(settings.txHz),motion?"TX":"HB"); oled::line(0,47,b);
+  if(motion) snprintf(b,sizeof(b),"%uHz TX",unsigned(settings.txHz));
+  else snprintf(b,sizeof(b),"HB:%ums",unsigned((canOfferNeutral() && !armed)?250:settings.heartbeatMs));
+  oled::line(0,47,b);
   if(batteryValid && linked(now)) { snprintf(b,sizeof(b),"RX:%umV",unsigned(batteryMv)); oled::line(0,56,b); }
   else if(!radio::ready) oled::line(0,56,radio::error);
   else oled::line(0,56,"Click: menu");

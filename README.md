@@ -1,4 +1,4 @@
-# ESP32-C3 RC Controller – Version 1.1
+# ESP32-C3 RC Controller – Version 1.2
 
 **Stand: 29. November 2026** | Arduino/C++ | ESP-NOW | SSD1306 OLED | Hall-Joystick
 
@@ -10,22 +10,19 @@ Das Projekt steht unter der Lizenz Creative Commons Attribution-ShareAlike 4.0 I
 
 Die Software kann Fehler oder Sicherheitslücken enthalten. Es gelten die Gewährleistungs- und Haftungsregelungen der Lizenz.
 
-## Änderungen in Version 1.1
+## Versionshistorie
 
-- OLED-Standby: interne Ladungspumpe zusätzlich zu Display-OFF deaktivieren; keine Übertragung eines leeren Framebuffers vor Sleep.
-- Hall-Sensoren und OLED bleiben dauerhaft mit 3,3 V versorgt; GPIO 5 ist frei. Die Begründung steht in Abschnitt 9.
-- Die Verdrahtungsdokumentation verwendet ausschließlich den internen Pull-up für den Joystick-Taster, entsprechend der unveränderten Firmware.
-- Funkprotokoll (Version 1), Testempfänger, Einstellungen und NVS-Namespace `rc-v1` bleiben unverändert und kompatibel.
+Aktuelle Version: **1.2**. Alle Änderungen der bisherigen Versionen sind in der [CHANGELOG.md](CHANGELOG.md) dokumentiert.
 
 ## 1. Ziel und Umfang
 
 Eine eigenständige RC-Fernbedienung für ein kleines Raupenfahrzeug mit zwei ESP32-C3. Die Fernbedienung liest einen zweiachsigen analogen Hall-Effekt-Joystick mit Drucktaster und zeigt Debugging, Verbindungsstatus und erste Telemetrie auf einem 0,96-Zoll-OLED an. Das Fahrzeug interpretiert die rohen Achswerte selbst. Die Verbindung ist bidirektional und benötigt weder Router noch Access Point noch Internet.
 
-**V1.1 enthält die komplette Fernbedienungs-Firmware sowie einen separaten Testempfänger ohne Motoransteuerung.** Die tatsächliche Fahrzeug-Firmware, Motorendstufe, Kettenmischung, Akkuüberwachung und zusätzliche Sensoren sind ein Folgeprojekt. Der Testempfänger dient zur Protokollintegration und zum Prüfen der Failsafe-Zustände über die serielle Konsole. Keine Motoren an die Test-Firmware anschließen.
+**V1.2 enthält die komplette Fernbedienungs-Firmware sowie einen separaten Testempfänger ohne Motoransteuerung.** Die tatsächliche Fahrzeug-Firmware, Motorendstufe, Kettenmischung, Akkuüberwachung und zusätzliche Sensoren sind ein Folgeprojekt. Der Testempfänger dient zur Protokollintegration und zum Prüfen der Failsafe-Zustände über die serielle Konsole. Keine Motoren an die Test-Firmware anschließen.
 
 ## 2. Anforderungen und Umsetzung
 
-| ID | Anforderung | Umsetzung in V1.1 |
+| ID | Anforderung | Umsetzung in V1.2 |
 |---|---|---|
 | HW-01 | ESP32-C3 SuperMini (GPIO 0–10, 20, 21) | Arduino-ESP32; Pins siehe Abschnitt 3 |
 | HW-02 | Analoger PS5-Hall-Joystick, X/Y + Taster | ADC1 GPIO 0/1, Taster GPIO 3 aktiv LOW mit internem Pull-up; Sensor-Pinout vor Anschluss prüfen |
@@ -113,13 +110,13 @@ Der Joystick-Taster wird direkt zwischen GPIO 3 und GND angeschlossen. Die Firmw
 
 ### Wichtiger ADC-Hinweis
 
-Der exakte Hall-Sensor und dessen Pinbelegung sowie Versorgungsspannung sind nicht verifiziert. Insbesondere die drei Anschlüsse eines Hall-Sensors nicht aus seiner mechanischen Orientierung ableiten. Vor dem Anschließen mit Datenblatt bzw. Multimeter prüfen. Der Joystick muss einen **analogen** Ausgang pro Achse haben; ein digitaler Sensor wäre mit V1.1 nicht kompatibel.
+Der exakte Hall-Sensor und dessen Pinbelegung sowie Versorgungsspannung sind nicht verifiziert. Insbesondere die drei Anschlüsse eines Hall-Sensors nicht aus seiner mechanischen Orientierung ableiten. Vor dem Anschließen mit Datenblatt bzw. Multimeter prüfen. Der Joystick muss einen **analogen** Ausgang pro Achse haben; ein digitaler Sensor wäre mit V1.2 nicht kompatibel.
 
 Der ESP32-C3 hat bei 11-dB-ADC-Dämpfung einen spezifizierten Messbereich bis etwa 2,5 V. Wenn ein bestätigter 3,3-V-Sensor bis 3,3 V ausgibt, ist z. B. pro Achse ein Spannungsteiler aus 10 kΩ oben und 27 kΩ unten geeignet: 3,3 V × 27/37 ≈ 2,41 V (Bauteiltoleranzen und Versorgung berücksichtigen). Optional 100 nF vom ADC-Eingang gegen Masse gegen Rauschen. Ausgangstreiber-Belastbarkeit und Einschwingzeit prüfen. Bei 5-V-Sensoren ist dieser Teiler nicht ausreichend! Niemals unzulässige Spannungen an ESP-GPIOs legen. Nicht vom ADC-Rohwert auf sichere Eingangsspannungen schließen.
 
 ### OLED-Adresse
 
-`0x7B` ist das 8-Bit-Lesebyte zur 7-Bit-Adresse `0x3D`; `0x7A` wäre das Schreibbyte. Üblich sind `0x3C` / `0x3D` (7 Bit). `0xBC` ist keine gültige 7-Bit-Adresse und passt auch nicht als normales 8-Bit-Adressbyte zum SSD1306. Die Firmware prüft beide üblichen Adressen, protokolliert die gefundene Adresse und sperrt Fahrfreigabe, wenn kein OLED erkannt wird. I²C-Pull-ups müssen auf 3,3 V liegen. Falls das Display 128 × 32 oder SH1106 ist, muss die Display-Implementierung angepasst werden.
+`0x7B` ist das 8-Bit-Lesebyte zur 7-Bit-Adresse `0x3D`; `0x7A` wäre das Schreibbyte. Üblich sind `0x3C` / `0x3D` (7 Bit). `0xBC` ist keine gültige 7-Bit-Adresse und passt auch nicht als normales 8-Bit-Adressbyte zum SSD1306. Die Firmware prüft beide üblichen Adressen, protokolliert die gefundene Adresse und sperrt die Fahrfreigabe, wenn beim Start kein OLED erkannt wird. Wird ein zuvor erkanntes Display später während des Betriebs getrennt, überwacht V1.2 das nicht aktiv; die Fernbedienung kann dann grundsätzlich weiterlaufen, jedoch ohne garantierte weitere Bildausgabe. I²C-Pull-ups müssen auf 3,3 V liegen. Falls das Display 128 × 32 oder SH1106 ist, muss die Display-Implementierung angepasst werden.
 
 ## 4. Installation und erste Inbetriebnahme
 
@@ -170,6 +167,29 @@ PMK und LMK in **beiden** `config.h` jeweils identisch eintragen; PMK und LMK m�
 
 Ein dauerhaft ausgelenkter Joystick (auch unverändert) verhindert automatisches Idle. Das gilt auch, wenn die Verbindung gerade nicht verfügbar ist. Idle-Timer läuft nur in Control, nicht im Menü oder während Kalibrierung. Nach Verlassen eines Menüs startet die Idle-Zeit neu. Die Eingangsfreigabe nach Wakeup wartet auf Loslassen des Tasters. Ein neuer Tastendruck ist erforderlich, um das Menü zu öffnen.
 
+
+### OLED-Beispielansichten (entsprechen V1.2)
+
+Die folgenden Beispielbilder wurden aus der aktuellen Softwarelogik abgeleitet und dienen als repräsentative Vorschau der wichtigsten OLED-Seiten. Sie liegen zusätzlich als PNG-Dateien im Repository unter `docs/images/`.
+
+#### Control: IDLE
+[![OLED Control Idle](docs/images/oled-control-idle.png)](docs/images/oled-control-idle.png)
+
+#### Control: DRIVE
+[![OLED Control Drive](docs/images/oled-control-drive.png)](docs/images/oled-control-drive.png)
+
+#### Settings-Menü
+[![OLED Settings Menu](docs/images/oled-menu-settings.png)](docs/images/oled-menu-settings.png)
+
+#### Setting bearbeiten
+[![OLED Edit Setting](docs/images/oled-edit-setting.png)](docs/images/oled-edit-setting.png)
+
+#### Kalibrierung: Mitte erfassen
+[![OLED Calibration Center](docs/images/oled-cal-center.png)](docs/images/oled-cal-center.png)
+
+#### Idle-Countdown
+[![OLED Countdown](docs/images/oled-countdown.png)](docs/images/oled-countdown.png)
+
 ## 6. Einstellungen
 
 | Menüpunkt | Default | Bereich / Schritte | Wirkung |
@@ -187,7 +207,7 @@ Ein dauerhaft ausgelenkter Joystick (auch unverändert) verhindert automatisches
 
 Y zum Scrollen; Schwelle ca. 55 % normierte Auslenkung, Rückkehr unter 35 % gibt neu frei; Halten wiederholt nach 400 ms alle 140 ms. Bei einem Wert Button → Editiermodus, X links/rechts zum Ändern, Button speichert. Änderungen werden in NVS im Namespace `rc-v1` gespeichert. Ohne explizites Bestätigen werden Draft-Werte nicht geschrieben. Bei Schreibfehler bleibt der bisherige Wert gültig (`SAVE FAILED`). Zum Zurücksetzen aller Settings den Flash/NVS bewusst löschen; dies löscht auch die Kalibrierung und erfordert eine neue Kalibrierung.
 
-**Weitere feste Parameter:** ADC-Abtastung 100 Hz Zielrate, vier 12-Bit-Messwerte pro Achse gemittelt; Button-Debounce 30 ms; Neutral-Dwell 150 ms; Empfänger-Failsafe 300 ms; Controller-Fahrt-ACK-Timeout 500 ms; STOP-Wiederholung 3 Pakete mit mindestens 35 ms Abstand; RX-Arming-Lease im Idle 6,5 s. Diese sind für V1.1 nicht im Menü, sondern im Quellcode definiert. Die Funk- und Displayraten sind Zielraten und können durch I²C, Funklast oder Schleifenlatenz abweichen. Niedrige TX-Raten erhöhen bei Paketverlust die Wahrscheinlichkeit eines Failsafe-Stopps.
+**Weitere feste Parameter:** ADC-Abtastung 100 Hz Zielrate, vier 12-Bit-Messwerte pro Achse gemittelt; Button-Debounce 30 ms; Neutral-Dwell 150 ms; Empfänger-Failsafe 300 ms; Controller-Fahrt-ACK-Timeout 500 ms; STOP-Wiederholung 3 Pakete mit mindestens 35 ms Abstand; RX-Arming-Lease im Idle 6,5 s. Diese sind für V1.2 nicht im Menü, sondern im Quellcode definiert. Die Funk- und Displayraten sind Zielraten und können durch I²C, Funklast oder Schleifenlatenz abweichen. Niedrige TX-Raten erhöhen bei Paketverlust die Wahrscheinlichkeit eines Failsafe-Stopps.
 
 ## 7. Kommunikationsprotokoll (V1)
 
@@ -201,7 +221,7 @@ ESP-NOW verschlüsselt (PMK/LMK, Unicast). Beide Geräte im Wi-Fi-STA-Modus, kei
 | 2 | STOP | Controller → Fahrzeug | Unverzügliches Stoppen. Optional Neutral-Freigabe. |
 | 3 | HEARTBEAT | Controller → Fahrzeug | Liveness und sichere Motor-Aus-Anweisung; optional Neutral-Freigabe. |
 | 4 | ACK | Fahrzeug → Controller | Bestätigung auf Anwendungsebene für CONTROL/STOP/HB. `ackSeq` referenziert das ursprüngliche Paket. |
-| 5 | TELEMETRY | Fahrzeug → Controller | Unaufgeforderter Status; kein ACK erforderlich. V1.1 Testempfänger ungefähr 1 Hz, sofern kürzlich Kommunikation bestand. |
+| 5 | TELEMETRY | Fahrzeug → Controller | Unaufgeforderter Status; kein ACK erforderlich. V1.2 Testempfänger ungefähr 1 Hz, sofern kürzlich Kommunikation bestand. |
 
 ### Binärlayout, 32 Byte, Little Endian
 
@@ -262,11 +282,11 @@ Auswertbar sind die Pakete, deren 500-ms-ACK-Frist abgelaufen ist, im davorliege
 
 ## 8. Sicherheitslogik und Grenzen
 
-Der Testempfänger setzt `active=false` bei STOP oder HEARTBEAT. Bei 300 ms ohne akzeptiertes frisches CONTROL stoppt und entwaffnet er selbstständig. CONTROL-Pakete ohne Freigabe, doppelte Sequenzen, veraltete Pakete und alte Warteschlangeneinträge dürfen den Watchdog nicht verlängern. Der Watchdog verwendet die lokale Empfangszeit des Funkcallbacks. Auch bei verlorenem STOP kann der letzte gültige Fahrbefehl nicht unendlich weiterwirken. Bei einer späteren echten Motor-Firmware muss dieser Zustand die Motorleistung unmittelbar auf einen geeigneten sicheren Wert setzen und auch bei Software- oder Hardwarefehlern absichern. V1.1 hat keine physische Motor-Ausgabe.
+Der Testempfänger setzt `active=false` bei STOP oder HEARTBEAT. Bei 300 ms ohne akzeptiertes frisches CONTROL stoppt und entwaffnet er selbstständig. CONTROL-Pakete ohne Freigabe, doppelte Sequenzen, veraltete Pakete und alte Warteschlangeneinträge dürfen den Watchdog nicht verlängern. Der Watchdog verwendet die lokale Empfangszeit des Funkcallbacks. Auch bei verlorenem STOP kann der letzte gültige Fahrbefehl nicht unendlich weiterwirken. Bei einer späteren echten Motor-Firmware muss dieser Zustand die Motorleistung unmittelbar auf einen geeigneten sicheren Wert setzen und auch bei Software- oder Hardwarefehlern absichern. V1.2 hat keine physische Motor-Ausgabe.
 
-Die Fernbedienung benötigt eine bestätigte Neutralstellung. Nach jeder Fahrtunterbrechung wird die Freigabe neu eingeholt (konservativ auch beim Wechsel durch die Mitte). Im Idle läuft ein Link-Timeout von `3 × Heartbeat + 500 ms`; während der Fahrt gilt zusätzlich ein maximaler Abstand von 500 ms zu einem akzeptierten CONTROL-ACK (ab Fahrtbeginn zunächst 500 ms). Ein Empfänger-Neustart während der Fahrt führt durch die fehlende Freigabe am Empfänger zum Stopp, auch wenn der Controller weiter CONTROL versucht. Die Empfänger-Freigabe ohne Fahrt läuft nach 6,5 s ab. Bei fehlendem OLED, unkalibriertem Stick oder fehlerhafter Funkkonfiguration keine Fahrt.
+Die Fernbedienung benötigt eine bestätigte Neutralstellung. Nach jeder Fahrtunterbrechung wird die Freigabe neu eingeholt (konservativ auch beim Wechsel durch die Mitte). Nach einem Sessionwechsel akzeptiert der Testempfänger die unmittelbar vorherige Session nicht erneut, sodass verspätete Pakete der alten Sitzung den Empfänger nicht zurücksetzen können. Im Idle läuft ein Link-Timeout von `3 × Heartbeat + 500 ms`; während der Fahrt gilt zusätzlich ein maximaler Abstand von 500 ms zu einem akzeptierten CONTROL-ACK (ab Fahrtbeginn zunächst 500 ms). Ein Empfänger-Neustart während der Fahrt führt durch die fehlende Freigabe am Empfänger zum Stopp, auch wenn der Controller weiter CONTROL versucht. Die Empfänger-Freigabe ohne Fahrt läuft nach 6,5 s ab. Bei fehlendem OLED, unkalibriertem Stick oder fehlerhafter Funkkonfiguration keine Fahrt.
 
-**Grenzen:** Keine zertifizierte Sicherheitsfunktion, keine garantierte Echtzeit, keine automatische Erkennung eines elektrisch defekten/disconnected Joysticks; die ADC-Werte könnten plausibel aussehen. Keine Fahrmotoren an V1.1 anschließen. Für das Fahrzeug getrennten Hardware-Not-Aus, sicheren Motor-Treiber-Enable-Pegel beim Boot, geeigneten Watchdog, Signalplausibilisierung und reale Reichweiten-/Ausfalltests vorsehen. ESP-NOW nutzt das unlizenzierte 2,4-GHz-Band; Reichweite, Verlust und Latenz hängen von Umgebung, Antennen, Störungen und Versorgung ab.
+**Grenzen:** Keine zertifizierte Sicherheitsfunktion, keine garantierte Echtzeit, keine automatische Erkennung eines elektrisch defekten/disconnected Joysticks; die ADC-Werte könnten plausibel aussehen. Keine Fahrmotoren an V1.2 anschließen. Für das Fahrzeug getrennten Hardware-Not-Aus, sicheren Motor-Treiber-Enable-Pegel beim Boot, geeigneten Watchdog, Signalplausibilisierung und reale Reichweiten-/Ausfalltests vorsehen. ESP-NOW nutzt das unlizenzierte 2,4-GHz-Band; Reichweite, Verlust und Latenz hängen von Umgebung, Antennen, Störungen und Versorgung ab.
 
 ## 9. Deep Sleep und Stromverbrauch
 
@@ -281,7 +301,7 @@ Vor dem Deep Sleep sendet `oled::off()` in `Controller/display.h` die folgenden 
 | `SSD1306_DISPLAYOFF` (`0xAE`) | Display deaktivieren; die Pixel werden nicht mehr angesteuert |
 | `SSD1306_CHARGEPUMP` (`0x8D`), gefolgt von `0x10` | Interne Ladungspumpe deaktivieren |
 
-Ein schwarzes Bild allein reicht nicht aus, da dabei Displaycontroller und Ladungspumpe weiterhin aktiv sein können. Die V1.1 sendet stattdessen direkt die Standby-Befehle; ein vorheriges Übertragen eines schwarzen Framebuffers ist nicht erforderlich. Beim Aufwachen durch den Taster startet der ESP32-C3 neu. `oled::begin()` initialisiert das Display mit `SSD1306_SWITCHCAPVCC`, aktiviert die interne Ladungspumpe wieder und stellt den normalen Displaybetrieb her. Der gespeicherte Kontrast wird anschließend wieder gesetzt.
+Ein schwarzes Bild allein reicht nicht aus, da dabei Displaycontroller und Ladungspumpe weiterhin aktiv sein können. Die V1.2 sendet stattdessen direkt die Standby-Befehle; ein vorheriges Übertragen eines schwarzen Framebuffers ist nicht erforderlich. Beim Aufwachen durch den Taster startet der ESP32-C3 neu. `oled::begin()` initialisiert das Display mit `SSD1306_SWITCHCAPVCC`, aktiviert die interne Ladungspumpe wieder und stellt den normalen Displaybetrieb her. Der gespeicherte Kontrast wird anschließend wieder gesetzt.
 
 ### Warum keine zusätzliche Hardware zur Peripherieabschaltung notwendig ist
 
@@ -292,13 +312,15 @@ Ein schwarzes Bild allein reicht nicht aus, da dabei Displaycontroller und Ladun
 
 Der Taster bleibt unabhängig davon direkt zwischen GPIO 3 und GND angeschlossen und nutzt ausschließlich den internen Pull-up für das Aufwecken. Der ESP32-C3 geht in Deep Sleep, WLAN wird abgeschaltet. Der Restverbrauch des OLED-Moduls, der Hall-Sensoren, des Spannungsreglers und einer gegebenenfalls vorhandenen Power-LED muss bei der realen Gesamtstromaufnahme berücksichtigt werden. Der Datenblattwert des ESP32-C3-Chips allein ist daher kein verlässlicher Gesamtwert für das SuperMini-Board.
 
-Für V1.1 ist aufgrund der bisherigen Messung und des OLED-Standby-Modus keine physische Peripherieabschaltung vorgesehen. Der tatsächliche Sleep-Gesamtstrom ist im Hardwaretest zu messen; die Entscheidung beruht nicht auf einer garantierten Stromaufnahme von exakt null. Batterie-/Laderegler-Implementierung bleibt ein separates Thema.
+Für V1.2 ist aufgrund der bisherigen Messung und des OLED-Standby-Modus keine physische Peripherieabschaltung vorgesehen. Der tatsächliche Sleep-Gesamtstrom ist im Hardwaretest zu messen; die Entscheidung beruht nicht auf einer garantierten Stromaufnahme von exakt null. Batterie-/Laderegler-Implementierung bleibt ein separates Thema.
 
 ## 10. Dateien
 
 ```
-RC-Controller-V1.1/
+RC-Controller-V1.2/
 ├── README.md
+├── CHANGELOG.md
+├── LICENSE.txt
 ├── Controller/
 │   ├── Controller.ino     Hauptablauf, UI-Zustandsmaschine, Sleep
 │   ├── config.h           Pinout, Peer, Schlüssel, Timing
@@ -315,6 +337,14 @@ RC-Controller-V1.1/
 │   ├── protocol.h         Identische Kopie für eigenständigen Sketch
 │   ├── radio.h            Identische Kopie für eigenständigen Sketch
 │   └── receiver_state.h   Hardwareunabhängige Failsafe-State-Machine
+├── docs/
+│   └── images/
+│       ├── oled-control-idle.png
+│       ├── oled-control-drive.png
+│       ├── oled-menu-settings.png
+│       ├── oled-edit-setting.png
+│       ├── oled-cal-center.png
+│       └── oled-countdown.png
 └── tests/
     └── test_v1.cpp        Host-Tests für Protokoll, RX und ACK-Statistik
 ```
@@ -332,18 +362,18 @@ g++ -std=c++11 -Wall -Wextra -Werror -pedantic tests/test_v1.cpp -o rc-v1-tests
 ./rc-v1-tests
 ```
 
-Tests prüfen Paketlayout und Dekodierung, falsche Paketlängen/Versionen/Werte/Flags, Neutralfreigabe, Sessionwechsel, Duplikate und Reihenfolge, 300-ms-Failsafe, alte RX-Queue-Einträge, Idle-Freigabeablauf, Zähler-/Zeitwraparound sowie ACK-Statistik einschließlich verspäteter und doppelter ACKs.
+Tests prüfen Paketlayout und Dekodierung, falsche Paketlängen/Versionen/Werte/Flags/Feldkombinationen, Neutralfreigabe, Sessionwechsel einschließlich Rückfall auf die vorherige Session, Duplikate und Reihenfolge, 300-ms-Failsafe, alte RX-Queue-Einträge, Idle-Freigabeablauf, Zähler-/Zeitwraparound sowie ACK-Statistik einschließlich verspäteter und doppelter ACKs.
 
 ### Praktische Hardwaretests (noch durchzuführen)
 
 | Test | Erwartung |
 |---|---|
 | 1. Boot ohne konfigurierten Peer | MAC erscheint seriell, keine Fahrfreigabe |
-| 2. OLED an 0x3C oder 0x3D | Adresse wird erkannt; bei fehlendem Display bleibt Fahrt gesperrt |
+| 2. OLED an 0x3C oder 0x3D | Adresse wird erkannt; bei fehlendem Display beim Start bleibt Fahrt gesperrt; optional späteres Trennen beobachten: Betrieb darf grundsätzlich weiterlaufen, Anzeige kann jedoch ausfallen |
 | 3. Rohwerte | Beide Achsen verändern unabhängig ihren ADC-Wert; keine unerwartete Sättigung |
 | 4. Kalibrierung | Ungültige Extrema werden abgelehnt; gültige Werte bleiben nach Reset erhalten |
 | 5. Peer einschalten, Mitte | LINK OK / IDLE, Testempfänger STOP/ready=1 |
-| 6. Joystick 5 s konstant auslenken | CONTROLS werden weiter gesendet; keine Idle-Aktivierung |
+| 6. Joystick 60 s konstant auslenken | CONTROLS werden weiter gesendet; keine Idle-Aktivierung |
 | 7. Mitte | STOP, danach HB; Controller wartet erneut auf Neutral-ACK |
 | 8. Button bei ausgelenktem Stick | STOP, Menü; keine Bewegungskommandos während Navigation |
 | 9. Werte ändern / Reset | Bestätigte Settings persistent, erster Menüeintrag Back |

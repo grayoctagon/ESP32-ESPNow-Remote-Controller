@@ -13,11 +13,26 @@ void protocol() {
   assert(!decode(reinterpret_cast<const uint8_t*>(&p),31,out));
   p.version=2; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.version=1;
   p.x=4096; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.x=0;
-  p.flags=NEUTRAL_READY; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out));
+  p.flags=NEUTRAL_READY; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.flags=0;
+  p.ackSeq=99; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.ackSeq=0;
+  p.rssi=-42; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.rssi=0;
+
+  p=command(STOP,2,NEUTRAL_READY); assert(decode(reinterpret_cast<const uint8_t*>(&p),32,out));
+  p.batteryMv=3300; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.batteryMv=0;
+
   p=command(ACK,1,RX_ACTIVE); assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out));
-  p.flags=RX_ACTIVE|RX_READY; assert(decode(reinterpret_cast<const uint8_t*>(&p),32,out));
+  p.flags=RX_ACTIVE|RX_READY; p.ackSeq=1; p.x=0; p.y=0; assert(decode(reinterpret_cast<const uint8_t*>(&p),32,out));
+  p.ackSeq=0; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.ackSeq=1;
+  p.x=7; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.x=0;
+  p.rssi=-55; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.flags|=RSSI_VALID; assert(decode(reinterpret_cast<const uint8_t*>(&p),32,out));
+
+  p=make(TELEMETRY,17,5,0); p.flags=RX_READY; assert(decode(reinterpret_cast<const uint8_t*>(&p),32,out));
+  p.ackSeq=2; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.ackSeq=0;
+  p.batteryMv=3700; assert(!decode(reinterpret_cast<const uint8_t*>(&p),32,out)); p.flags|=BATTERY_VALID; assert(decode(reinterpret_cast<const uint8_t*>(&p),32,out));
+
   assert(newer(0,UINT32_MAX));assert(!newer(UINT32_MAX,0));assert(!newer(1,1));
 }
+
 void failsafe() {
   ReceiverState rx;
   assert(!rx.accept(command(CONTROL,1),0,0));assert(!rx.active);
@@ -37,6 +52,7 @@ void failsafe() {
   assert(rx.accept(command(STOP,11,NEUTRAL_READY),1010,1010));
   assert(!rx.accept(command(CONTROL,1,0,18),1020,1020));assert(!rx.active && !rx.ready);
   assert(rx.accept(command(HEARTBEAT,2,NEUTRAL_READY,18),1030,1030));
+  assert(!rx.accept(command(HEARTBEAT,12,NEUTRAL_READY,17),1040,1040)); // stale prior session cannot reclaim receiver
   rx.tick(7530);assert(!rx.ready); // expired idle arming lease
   assert(!rx.accept(command(CONTROL,3,0,18),7531,7531));
   ReceiverState wrap; assert(wrap.accept(command(STOP,UINT32_MAX,NEUTRAL_READY),UINT32_MAX-10,UINT32_MAX-10));
@@ -56,4 +72,4 @@ void ackStats() {
   assert(wrap.acknowledge(UINT32_MAX,50,500,e));assert(e.flags==NEUTRAL_READY);
   r=wrap.result(500,500,5000);assert(r.sent==1 && r.lost==0);
 }
-int main() { protocol(); failsafe(); ackStats(); std::puts("PASS: protocol, duplicate/out-of-order, session, stale RX, failsafe, idle lease, wraparound, ACK loss"); }
+int main() { protocol(); failsafe(); ackStats(); std::puts("PASS: protocol validation, duplicate/out-of-order, session rollover protection, stale RX, failsafe, idle lease, wraparound, ACK loss"); }
