@@ -14,6 +14,7 @@ Die Software kann Fehler oder Sicherheitslücken enthalten. Es gelten die Gewäh
 
 - OLED-Standby: interne Ladungspumpe zusätzlich zu Display-OFF deaktivieren; keine Übertragung eines leeren Framebuffers vor Sleep.
 - Hall-Sensoren und OLED bleiben dauerhaft mit 3,3 V versorgt; GPIO 5 ist frei. Die Begründung steht in Abschnitt 9.
+- Die Verdrahtungsdokumentation verwendet ausschließlich den internen Pull-up für den Joystick-Taster, entsprechend der unveränderten Firmware.
 - Funkprotokoll (Version 1), Testempfänger, Einstellungen und NVS-Namespace `rc-v1` bleiben unverändert und kompatibel.
 
 ## 1. Ziel und Umfang
@@ -27,7 +28,7 @@ Eine eigenständige RC-Fernbedienung für ein kleines Raupenfahrzeug mit zwei ES
 | ID | Anforderung | Umsetzung in V1.1 |
 |---|---|---|
 | HW-01 | ESP32-C3 SuperMini (GPIO 0–10, 20, 21) | Arduino-ESP32; Pins siehe Abschnitt 3 |
-| HW-02 | Analoger PS5-Hall-Joystick, X/Y + Taster | ADC1 GPIO 0/1, Taster GPIO 3 aktiv LOW; Sensor-Pinout vor Anschluss prüfen |
+| HW-02 | Analoger PS5-Hall-Joystick, X/Y + Taster | ADC1 GPIO 0/1, Taster GPIO 3 aktiv LOW mit internem Pull-up; Sensor-Pinout vor Anschluss prüfen |
 | HW-03 | SSD1306 OLED über I²C | GPIO 6/7, 128 × 64 angenommen; Adressen 0x3C und 0x3D automatisch geprüft |
 | RC-01 | Rohe Position übertragen, keine Fahrmischung | Zwei 12-Bit-ADC-Werte (0–4095), je vier Messungen gemittelt; keine Skalierung auf Motorleistung |
 | RC-02 | Steuerdaten periodisch, auch bei unveränderter Auslenkung | Zielrate 15 Hz, konfigurierbar; keine Wiederholung alter Daten, verpasste Slots übersprungen |
@@ -46,7 +47,7 @@ Eine eigenständige RC-Fernbedienung für ein kleines Raupenfahrzeug mit zwei ES
 | PWR-02 | Konfigurierbare Idle-Zeit | 30 s Default, siehe Abschnitt 6 |
 | PWR-03 | Seite „Going idle in“ mit Countdown | 8 s Default; Bewegung bricht ab, Button öffnet Menü |
 | PWR-04 | Deep Sleep nach Countdown | STOP senden, OLED per I²C ausschalten und interne Ladungspumpe deaktivieren, WLAN aus, GPIO-Wakeup konfigurieren, ESP32 in Deep Sleep |
-| PWR-05 | Wakeup mit Joystick-Taster | GPIO 3, LOW-Level, externer Pull-up; Neustart mit gespeicherten Einstellungen; OLED und Ladungspumpe neu initialisieren |
+| PWR-05 | Wakeup mit Joystick-Taster | GPIO 3, LOW-Level, interner Pull-up (Standardkonfiguration von Arduino-ESP32); Neustart mit gespeicherten Einstellungen; OLED und Ladungspumpe neu initialisieren |
 | PWR-06 | Einfache Peripherieversorgung ohne zusätzliche Schalthardware | Hall-Sensoren und OLED dauerhaft an 3,3 V; OLED softwareseitig in Standby; GPIO 5 bleibt frei |
 | SAFE-01 | Fahrzeug stoppt bei Funkverlust | Empfängerseitiger Watchdog: 300 ms ohne frisches akzeptiertes CONTROL; ACK/HB verlängern keine Fahrbefehle |
 | SAFE-02 | Wechsel Menü/Neutral/Sleep stoppt | STOP mit Priorität, bis zu drei neue STOP-Pakete; Empfänger behandelt auch Heartbeats als sicheren Stopp |
@@ -63,7 +64,6 @@ Eine eigenständige RC-Fernbedienung für ein kleines Raupenfahrzeug mit zwei ES
 - 1 × ESP32-C3 SuperMini als Controller
 - 1 × SSD1306 OLED 0,96 Zoll, I²C, angenommen 128 × 64
 - 1 × analoger Hall-Joystick für PS5, [verlinktes Modell](https://www.amazon.de/dp/B0D7CSNNCS)
-- 1 × 10-kΩ-Widerstand für den Taster-Pull-up
 - Ggf. zwei Spannungsteiler und 100-nF-Kondensatoren (siehe ADC-Hinweis)
 - 1 × zweiter ESP32-C3 für den Testempfänger; dessen übrige Pins sind noch nicht belegt
 - Stabile, geeignete 3,3-V-Versorgung bzw. USB-Strom für die ersten Tests
@@ -75,7 +75,7 @@ Eine eigenständige RC-Fernbedienung für ein kleines Raupenfahrzeug mit zwei ES
 | 0 | Joystick X | ADC1_CH0 |
 | 1 | Joystick Y | ADC1_CH1 |
 | 2 | Nicht verwenden | Strapping-Pin |
-| 3 | Joystick Button | INPUT_PULLUP, aktives LOW, Deep-Sleep-Wakeup |
+| 3 | Joystick Button | `INPUT_PULLUP` (interner Pull-up), aktives LOW, Deep-Sleep-Wakeup |
 | 4 | Reserviert | ADC1, spätere Akkumessung |
 | 5 | Frei | Keine geschaltete Peripherieversorgung; Firmware treibt diesen Pin nicht |
 | 6 | SDA | I²C, 400 kHz |
@@ -96,15 +96,11 @@ Eine eigenständige RC-Fernbedienung für ein kleines Raupenfahrzeug mit zwei ES
 | Joystick | GND | GND |
 | Joystick | X analog | GPIO 0, ggf. Spannungsteiler |
 | Joystick | Y analog | GPIO 1, ggf. Spannungsteiler |
-| Joystick | Taster | GPIO 3 gegen GND |
-| Pull-up | 10 kΩ | GPIO 3 gegen 3V3 |
+| Joystick | Taster | Direkt zwischen GPIO 3 und GND; interner Pull-up |
 
 ```
-                         3V3
-                          |
-                         10k
-                          |
-GPIO 3 -------------------+------ Taster ------ GND
+GPIO 3 ------ Taster ------ GND
+(interner Pull-up im ESP32-C3)
 
 GPIO 0 <---- X (analog, ggf. Spannungsteiler)
 GPIO 1 <---- Y (analog, ggf. Spannungsteiler)
@@ -112,6 +108,8 @@ GPIO 6 <----> OLED SDA
 GPIO 7 <----> OLED SCL
 GND    ------ gemeinsame Masse aller Komponenten
 ```
+
+Der Joystick-Taster wird direkt zwischen GPIO 3 und GND angeschlossen. Die Firmware aktiviert mit `pinMode(cfg::PIN_BUTTON, INPUT_PULLUP)` den internen Pull-up: offen = HIGH, gedrückt = LOW. Es ist kein zusätzlicher Taster-Pull-up-Widerstand vorgesehen. Hinweise zur Aktivierung während Deep Sleep stehen in Abschnitt 9.
 
 ### Wichtiger ADC-Hinweis
 
@@ -272,7 +270,7 @@ Die Fernbedienung benötigt eine bestätigte Neutralstellung. Nach jeder Fahrtun
 
 ## 9. Deep Sleep und Stromverbrauch
 
-GPIO 3 ist beim ESP32-C3 für Deep-Sleep-GPIO-Wakeup geeignet. LOW-Level-Wakeup via `esp_deep_sleep_enable_gpio_wakeup`; externer Pull-up hält den Pin zuverlässig HIGH. Der Tastendruck wird nach dem Neustart bis zur entprellten Freigabe ignoriert. Der Controller prüft vor Sleep erneut den Taster und die Neutralstellung; STOP wird vor Abschalten mit kurzer Wartephase versucht, der unabhängige Fahrzeug-Failsafe bleibt maßgeblich.
+GPIO 3 ist beim ESP32-C3 für Deep-Sleep-GPIO-Wakeup geeignet. Im Normalbetrieb aktiviert `pinMode(cfg::PIN_BUTTON, INPUT_PULLUP)` den internen Pull-up. Für Deep Sleep konfiguriert die Firmware `esp_deep_sleep_enable_gpio_wakeup(1ULL << cfg::PIN_BUTTON, ESP_GPIO_WAKEUP_GPIO_LOW)`. Mit der standardmäßig aktivierten ESP-IDF-Option `CONFIG_ESP_SLEEP_GPIO_ENABLE_INTERNAL_RESISTORS` wird der passende interne Pull-up beim Eintritt in Deep Sleep aktiviert. Dadurch bleibt der offene Taster auf HIGH; ein Tastendruck verbindet GPIO 3 mit GND und löst den Wakeup aus. Die Standardverdrahtung benötigt keinen zusätzlichen Widerstand. Der interne Pull-up ist relativ hochohmig; kurze Tasterleitungen und ein praktischer Wakeup-Test sind daher sinnvoll. Bei einem abweichend konfigurierten ESP-IDF-/Arduino-Core muss die Aktivierung des internen Pull-ups im Deep Sleep geprüft werden. Der Tastendruck wird nach dem Neustart bis zur entprellten Freigabe ignoriert. Der Controller prüft vor Sleep erneut den Taster und die Neutralstellung; STOP wird vor Abschalten mit kurzer Wartephase versucht, der unabhängige Fahrzeug-Failsafe bleibt maßgeblich.
 
 ### OLED-Standby über I²C
 
@@ -292,7 +290,7 @@ Ein schwarzes Bild allein reicht nicht aus, da dabei Displaycontroller und Ladun
 - **OLED:** Die Pixel werden im Display-OFF-Zustand nicht mehr angesteuert, und die interne Ladungspumpe wird explizit ausgeschaltet. Der verbleibende Standby-Strom ist modulabhängig und muss gemessen werden. Das OLED bleibt dauerhaft an 3,3 V; dafür ist kein MOSFET oder Load-Switch vorgesehen.
 - **Weniger Komplexität:** Die direkte Versorgung vermeidet zusätzliche Bauteile, Schaltlogik und das Risiko einer Rückspeisung stromloser Peripherie über I²C- oder Analogsignalleitungen. GPIO 5 bleibt für andere Erweiterungen frei; GPIO 4 bleibt für eine spätere Akkumessung reserviert.
 
-Der Taster bleibt unabhängig davon über GPIO 3 mit internem und empfohlenem externem 10-kΩ-Pull-up an 3,3 V für das Aufwecken verfügbar. Der ESP32-C3 geht in Deep Sleep, WLAN wird abgeschaltet. Der Restverbrauch des OLED-Moduls, der Hall-Sensoren, des Spannungsreglers und einer gegebenenfalls vorhandenen Power-LED muss bei der realen Gesamtstromaufnahme berücksichtigt werden. Der Datenblattwert des ESP32-C3-Chips allein ist daher kein verlässlicher Gesamtwert für das SuperMini-Board.
+Der Taster bleibt unabhängig davon direkt zwischen GPIO 3 und GND angeschlossen und nutzt ausschließlich den internen Pull-up für das Aufwecken. Der ESP32-C3 geht in Deep Sleep, WLAN wird abgeschaltet. Der Restverbrauch des OLED-Moduls, der Hall-Sensoren, des Spannungsreglers und einer gegebenenfalls vorhandenen Power-LED muss bei der realen Gesamtstromaufnahme berücksichtigt werden. Der Datenblattwert des ESP32-C3-Chips allein ist daher kein verlässlicher Gesamtwert für das SuperMini-Board.
 
 Für V1.1 ist aufgrund der bisherigen Messung und des OLED-Standby-Modus keine physische Peripherieabschaltung vorgesehen. Der tatsächliche Sleep-Gesamtstrom ist im Hardwaretest zu messen; die Entscheidung beruht nicht auf einer garantierten Stromaufnahme von exakt null. Batterie-/Laderegler-Implementierung bleibt ein separates Thema.
 
@@ -353,7 +351,7 @@ Tests prüfen Paketlayout und Dekodierung, falsche Paketlängen/Versionen/Werte/
 | 11. Empfänger während Fahrt ausschalten/neustarten | Keine weitere Freigabe, LINK LOST bzw. CENTER TO ARM; erst Mitte + ACK gibt frei |
 | 12. Funkverlust / Abstand / Störung | ACK-Loss steigt; sichere Zustände, kein erneutes Fahren aus unveränderter Auslenkung |
 | 13. Idle + Countdown | Nach Default 30 s Mitte erscheint Countdown 8 s; Auslenkung bricht ab (erneute Mitte zum Arming) |
-| 14. Sleep und Wakeup | OLED per I²C deaktiviert, interne Ladungspumpe aus, WLAN aus; Taster weckt, Display wird neu initialisiert; gehaltene Taste öffnet nicht sofort das Menü |
+| 14. Sleep und Wakeup | Ohne zusätzlichen Tasterwiderstand testen: OLED per I²C deaktiviert, interne Ladungspumpe aus, WLAN aus; Gerät bleibt bei offenem Taster im Deep Sleep und wacht bei Tastendruck zuverlässig auf (mehrfach wiederholen); Display wird neu initialisiert; gehaltene Taste öffnet nicht sofort das Menü |
 | 15. Strommessung | Aktiven und Sleep-Gesamtstrom messen; wenn möglich OLED-Standby- und Hall-Sensorstrom mit ausreichend empfindlichem Messbereich separat erfassen |
 | 16. 5/15/30 Hz | Effektive Paketfrequenz, Jitter und Failsafe mit realer Funkstrecke messen |
 | 17. Beide Boards mit falschem Kanal/LMK | Keine erfolgreiche Kommunikation und keine Fahrt |
